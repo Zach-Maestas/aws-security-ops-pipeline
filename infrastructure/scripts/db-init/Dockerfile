@@ -5,7 +5,8 @@
 # same Alpine 3.24 / psql 17 versions with none of that surface.
 FROM alpine:3.24
 
-RUN apk add --no-cache postgresql17-client
+RUN apk upgrade --no-cache \
+  && apk add --no-cache postgresql17-client
 
 WORKDIR /db-init
 

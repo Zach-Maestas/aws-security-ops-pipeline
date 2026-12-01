@@ -19,6 +19,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.16.x
 
       - name: Terraform Format
         run: terraform fmt -check -recursive
@@ -119,10 +121,12 @@ jobs:
 
       - uses: aws-actions/configure-aws-credentials@v6
         with:
-          role-to-assume: arn:aws:iam::124355647999:role/secops-pipeline-github-actions-plan
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/secops-pipeline-github-actions-plan
           aws-region: us-east-1
 
       - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.16.x
 
       - name: Terraform Init
         run: terraform init

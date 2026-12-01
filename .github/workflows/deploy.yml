@@ -15,7 +15,7 @@ permissions:
 
 env:
   AWS_REGION: us-east-1
-  AWS_ACCOUNT_ID: "124355647999"
+  AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
   PROJECT: secops-pipeline
 
 jobs:
@@ -39,6 +39,8 @@ jobs:
       # =====================================================================
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.16.x
 
       - name: Terraform Init
         run: terraform init
