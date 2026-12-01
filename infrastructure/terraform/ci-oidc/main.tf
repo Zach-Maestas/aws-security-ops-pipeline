@@ -23,7 +23,11 @@ locals {
   region     = "us-east-1"
   account_id = "124355647999"
   project    = "secops-pipeline"
-  github_sub = "repo:Zach-Maestas/aws-security-ops-pipeline"
+  github_sub = "repo:Zach-Maestas@135179050/aws-security-ops-pipeline@1149350582"
+
+  # State bucket is named after the repo; resources use the project prefix above
+  state_bucket = "aws-security-ops-pipeline-tfstate"
+  state_key    = "dev/terraform.tfstate"
 
   # Constructed ARN to break circular dependency (boundary references itself)
   permissions_boundary_arn = "arn:aws:iam::${local.account_id}:policy/${local.project}-deploy-permissions-boundary"
@@ -40,11 +44,6 @@ resource "aws_iam_openid_connect_provider" "github_actions" {
     "sts.amazonaws.com"
   ]
 
-  thumbprint_list = [
-    "1b511abead59c6ce207077c0bf0e0043b1382612",
-    "6938fd4d98bab03faadb97b34396831e3780aea1"
-  ]
-
   tags = {
     Name = "${local.project}-oidc-provider"
   }
@@ -56,45 +55,27 @@ resource "aws_iam_openid_connect_provider" "github_actions" {
 
 data "aws_iam_policy_document" "terraform_state" {
   statement {
-    sid    = "S3BucketList"
-    effect = "Allow"
-    actions = [
-      "s3:ListBucket"
-    ]
-    resources = [
-      "arn:aws:s3:::secops-pipeline-tfstate"
-    ]
+    sid       = "S3BucketList"
+    effect    = "Allow"
+    actions   = ["s3:ListBucket"]
+    resources = ["arn:aws:s3:::${local.state_bucket}"]
   }
 
+  # Main stack state + S3 native lock file only (not the bootstrap or ci-oidc state)
   statement {
-    sid    = "S3ObjectAccess"
-    effect = "Allow"
-    actions = [
-      "s3:GetObject",
-      "s3:PutObject"
-    ]
+    sid     = "S3StateObjects"
+    effect  = "Allow"
+    actions = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
     resources = [
-      "arn:aws:s3:::secops-pipeline-tfstate/*"
-    ]
-  }
-
-  statement {
-    sid    = "DynamoDBStateLock"
-    effect = "Allow"
-    actions = [
-      "dynamodb:GetItem",
-      "dynamodb:PutItem",
-      "dynamodb:DeleteItem"
-    ]
-    resources = [
-      "arn:aws:dynamodb:${local.region}:${local.account_id}:table/terraform-lock"
+      "arn:aws:s3:::${local.state_bucket}/${local.state_key}",
+      "arn:aws:s3:::${local.state_bucket}/${local.state_key}.tflock",
     ]
   }
 }
 
 resource "aws_iam_policy" "terraform_state" {
   name        = "${local.project}-terraform-state-access"
-  description = "S3 and DynamoDB access for Terraform remote state"
+  description = "S3 access for Terraform remote state and lock file"
   policy      = data.aws_iam_policy_document.terraform_state.json
 
   tags = {
@@ -121,8 +102,6 @@ resource "aws_iam_role" "github_actions_plan" {
         Condition = {
           StringEquals = {
             "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          }
-          StringLike = {
             "token.actions.githubusercontent.com:sub" = "${local.github_sub}:pull_request"
           }
         }
@@ -226,8 +205,6 @@ resource "aws_iam_role" "github_actions_deploy" {
         Condition = {
           StringEquals = {
             "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          }
-          StringLike = {
             "token.actions.githubusercontent.com:sub" = "${local.github_sub}:ref:refs/heads/main"
           }
         }
@@ -586,7 +563,6 @@ data "aws_iam_policy_document" "deploy_permissions_boundary" {
       "route53:*",
       "acm:*",
       "kms:*",
-      "dynamodb:*",
       "sts:*"
     ]
     resources = ["*"]
