@@ -4,7 +4,7 @@ Security Ops Module: Detection and Response Infrastructure
 ==============================================================================
 Provisions security operations components:
 - CloudTrail for API audit logging (S3 delivery)
-- GuardDuty and Security Hub for threat detection 
+- GuardDuty and Security Hub for threat detection
 - EventBridge and Lambda for automated incident response
 ==============================================================================
 */
@@ -97,7 +97,7 @@ resource "aws_s3_bucket_policy" "cloudtrail_logs" {
   policy = data.aws_iam_policy_document.cloudtrail_s3_access.json
 }
 
-# CloudWatch Log Group to ingest CloudTrail logs for real-time events
+# CloudWatch Log Group for querying CloudTrail logs (alerts come from EventBridge, not this)
 resource "aws_cloudwatch_log_group" "cw_cloudtrail_logs_group" {
   name              = "/cloudtrail/${var.project}-cloudtrail"
   retention_in_days = 7
@@ -144,7 +144,7 @@ data "aws_iam_policy_document" "cloudtrail_cloudwatch_logs" {
   }
 }
 
-# IAM Policy that allows CloudTrail to delivery logs to CloudWatch
+# IAM Policy that allows CloudTrail to deliver logs to CloudWatch
 resource "aws_iam_policy" "cloudtrail_cloudwatch_logs_policy" {
   name        = "${var.project}-cloudtrail-cloudwatch-policy"
   description = "Policy to allow CloudTrail to deliver logs to CloudWatch"
@@ -182,7 +182,11 @@ resource "aws_securityhub_account" "security_hub" {}
 
 # --- INCIDENT RESPONSE ---
 
-# CloudWatch Event rule that captures AttachRolePolicy with AdministratorAccess
+locals {
+  admin_policy_arn = "arn:${data.aws_partition.current.partition}:iam::aws:policy/AdministratorAccess"
+}
+
+# EventBridge rule that captures AttachRolePolicy with AdministratorAccess
 resource "aws_cloudwatch_event_rule" "iam_admin_attachment" {
   name        = "${var.project}-capture-iam-admin-attachment"
   description = "Capture AttachRolePolicy with AdministratorAccess"
@@ -197,13 +201,13 @@ resource "aws_cloudwatch_event_rule" "iam_admin_attachment" {
     detail = {
       eventName = ["AttachRolePolicy"]
       requestParameters = {
-        policyArn = ["arn:aws:iam::aws:policy/AdministratorAccess"]
+        policyArn = [local.admin_policy_arn]
       }
     }
   })
 }
 
-# CloudWatch Event rule that captures AuthorizeSecurityGroupIngress calls
+# EventBridge rule that captures AuthorizeSecurityGroupIngress calls
 resource "aws_cloudwatch_event_rule" "sg_ingress_revoke" {
   name        = "${var.project}-capture-sg-ingress"
   description = "Captures security group ingress changes for dangerous port/CIDR remediation"
@@ -221,14 +225,14 @@ resource "aws_cloudwatch_event_rule" "sg_ingress_revoke" {
   })
 }
 
-# Set Lambda as CloudWatch Event target (IAM Admin Revoke)
+# EventBridge target: invoke IAM admin revoke Lambda
 resource "aws_cloudwatch_event_target" "iam_admin_revoke_lambda" {
   rule      = aws_cloudwatch_event_rule.iam_admin_attachment.name
   target_id = "iam-admin-revoke-lambda"
   arn       = aws_lambda_function.iam_admin_policy_revoke.arn
 }
 
-# Set Lambda as CloudWatch Event target (SG Ingress Revoke)
+# EventBridge target: invoke SG ingress revoke Lambda
 resource "aws_cloudwatch_event_target" "sg_ingress_revoke_lambda" {
   rule      = aws_cloudwatch_event_rule.sg_ingress_revoke.name
   target_id = "sg-ingress-revoke-lambda"
@@ -266,8 +270,15 @@ data "aws_iam_policy_document" "lambda_remediation_permissions" {
       "iam:DetachRolePolicy"
     ]
     resources = [
-      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/*"
+      "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/*"
     ]
+
+    # Only allow detaching AdministratorAccess (the only policy this Lambda remediates)
+    condition {
+      test     = "ArnEquals"
+      variable = "iam:PolicyARN"
+      values   = [local.admin_policy_arn]
+    }
   }
   statement {
     sid       = "AllowSGDescribe"
@@ -280,7 +291,7 @@ data "aws_iam_policy_document" "lambda_remediation_permissions" {
     effect  = "Allow"
     actions = ["ec2:RevokeSecurityGroupIngress"]
     resources = [
-      "arn:aws:ec2:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:security-group/*"
+      "arn:${data.aws_partition.current.partition}:ec2:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:security-group/*"
     ]
   }
   statement {
@@ -292,7 +303,7 @@ data "aws_iam_policy_document" "lambda_remediation_permissions" {
       "logs:PutLogEvents"
     ]
     resources = [
-      "arn:aws:logs:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:log-group:/aws/lambda/${var.project}-*:*"
+      "arn:${data.aws_partition.current.partition}:logs:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:log-group:/aws/lambda/${var.project}-*:*"
     ]
   }
   statement {
@@ -401,7 +412,7 @@ resource "aws_sns_topic" "sns_security_alerts" {
   }
 }
 
-# SMS subscription for security alerts
+# Email subscription for security alerts
 resource "aws_sns_topic_subscription" "sns_security_alerts_subscription" {
   topic_arn = aws_sns_topic.sns_security_alerts.arn
   protocol  = "email"
