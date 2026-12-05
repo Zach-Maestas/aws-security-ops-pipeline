@@ -7,7 +7,7 @@ from botocore.exceptions import ClientError
 
 # Initialize logging
 logger = logging.getLogger()
-logger.setLevel(logging.INFO)
+logger.setLevel(os.environ.get("LOG_LEVEL", "INFO").upper())
 
 logger.info("lambda_starting")
 
