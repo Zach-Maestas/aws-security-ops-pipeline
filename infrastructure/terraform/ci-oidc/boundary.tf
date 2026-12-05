@@ -2,10 +2,6 @@
 # Permissions Boundary: caps what the deploy role can ever do
 # =============================================================================
 
-# Permissions boundary = ceiling on what any role wearing it can do
-# (the deploy role and every role it creates).
-# Allow = the maximum service access.
-# Deny  = specific escalation paths blocked.
 data "aws_iam_policy_document" "deploy_permissions_boundary" {
   # Ceiling: service access for project workloads (IAM and STS handled separately below)
   statement {

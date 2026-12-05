@@ -67,7 +67,6 @@ resource "aws_iam_policy" "terraform_state_write" {
 
 data "aws_iam_policy_document" "plan_permissions" {
   # Configuration reads across services terraform plan inspects
-  # (most Describe/List actions don't support resource-level permissions)
   statement {
     sid    = "ReadOnlyConfig"
     effect = "Allow"
@@ -134,11 +133,10 @@ resource "aws_iam_policy" "plan_permissions" {
 # =============================================================================
 
 # ------------------------------------------------------------
-# Application (1/4): 
+# Application (1/4):
 # Run and expose the app: ECR, ECS, VPC networking, ALB, DNS/TLS, app logs
 # ------------------------------------------------------------
 data "aws_iam_policy_document" "deploy_compute_network" {
-  # ECR + ECS global (actions that don't support resource-level ARNs)
   statement {
     sid    = "ECRECSGlobal"
     effect = "Allow"
@@ -190,7 +188,6 @@ data "aws_iam_policy_document" "deploy_compute_network" {
     resources = ["*"]
   }
 
-  # VPC + Networking
   statement {
     sid    = "Networking"
     effect = "Allow"
@@ -203,7 +200,6 @@ data "aws_iam_policy_document" "deploy_compute_network" {
     resources = ["*"]
   }
 
-  # ALB
   statement {
     sid    = "ALB"
     effect = "Allow"
@@ -213,7 +209,6 @@ data "aws_iam_policy_document" "deploy_compute_network" {
     resources = ["*"]
   }
 
-  # Route 53 Zone
   statement {
     sid    = "Route53Zone"
     effect = "Allow"
@@ -225,7 +220,6 @@ data "aws_iam_policy_document" "deploy_compute_network" {
     resources = ["arn:aws:route53:::hostedzone/${var.route53_zone_id}"]
   }
 
-  # Route 53 Global
   statement {
     sid       = "Route53Global"
     effect    = "Allow"
@@ -233,7 +227,6 @@ data "aws_iam_policy_document" "deploy_compute_network" {
     resources = ["*"]
   }
 
-  # ACM
   statement {
     sid    = "ACM"
     effect = "Allow"
@@ -245,7 +238,6 @@ data "aws_iam_policy_document" "deploy_compute_network" {
     resources = ["*"]
   }
 
-  # CloudWatch Logs
   statement {
     sid    = "CloudWatchLogs"
     effect = "Allow"
@@ -279,7 +271,7 @@ resource "aws_iam_policy" "deploy_compute_network" {
 }
 
 # ------------------------------------------------------------
-# Database/Secrets (2/4): 
+# Database/Secrets (2/4):
 # RDS, Secrets Manager, KMS (read-only)
 # ------------------------------------------------------------
 data "aws_iam_policy_document" "deploy_data" {
@@ -319,8 +311,7 @@ data "aws_iam_policy_document" "deploy_data" {
     ]
   }
 
-  # RDS-managed master password: the deploy role only lets RDS create it.
-  # It never reads it (only the db-init task's execution role does).
+  # RDS-managed master password: the deploy role only lets RDS create it. (db-init ECS task does)
   statement {
     sid    = "SecretsManagerRDSManaged"
     effect = "Allow"
@@ -351,7 +342,7 @@ resource "aws_iam_policy" "deploy_data" {
 }
 
 # ------------------------------------------------------------
-# Identity (3/4): 
+# Identity (3/4):
 # IAM for project roles/policies (ECS task + Lambda roles). 
 # ------------------------------------------------------------
 data "aws_iam_policy_document" "deploy_iam" {
@@ -422,11 +413,11 @@ resource "aws_iam_policy" "deploy_iam" {
 }
 
 # ------------------------------------------------------------
-# Detection/Remediation (4/4): 
+# Detection/Remediation (4/4):
 # CloudTrail (+ log bucket), GuardDuty, Security Hub, Lambda, EventBridge, SNS
 # ------------------------------------------------------------
 data "aws_iam_policy_document" "deploy_security_ops" {
-  # CloudTrail: read any trail's config, manage only the project trail
+  # CloudTrail: manage/read only the project trail
   statement {
     sid       = "CloudTrailRead"
     effect    = "Allow"
@@ -441,7 +432,7 @@ data "aws_iam_policy_document" "deploy_security_ops" {
     resources = ["arn:aws:cloudtrail:${var.region}:${var.account_id}:trail/${var.project}-*"]
   }
 
-  # S3: manage project bucket settings only, never the objects (CloudTrail logs)
+  # S3: manage project bucket settings only
   statement {
     sid    = "S3ProjectBucketConfig"
     effect = "Allow"
@@ -510,7 +501,7 @@ data "aws_iam_policy_document" "deploy_security_ops" {
     resources = ["arn:aws:sns:${var.region}:${var.account_id}:${var.project}-*"]
   }
 
-  # Never blind detection or touch audit logs, even on project resources
+  # Prevent removing detection or touching audit logs
   statement {
     sid    = "DenyDisablingDetection"
     effect = "Deny"

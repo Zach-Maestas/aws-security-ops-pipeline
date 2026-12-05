@@ -4,6 +4,7 @@ CI/CD OIDC Stack: GitHub Actions Authentication
 ==============================================================================
 Provisions OIDC federation for GitHub Actions CI/CD:
 - OIDC identity provider for GitHub Actions
+
 - Plan role: read-only, used on PR workflows for scans + terraform plan
 - Deploy role: provisioning access with permissions boundary, used on merge to main
 
@@ -13,10 +14,9 @@ Files:
 - roles.tf      plan + deploy roles (trust policies) and policy attachments
 - policies.tf   permission policies, grouped by function
 - boundary.tf   permissions boundary (ceiling for the deploy role and every role it creates)
-- outputs.tf    ARNs used by the GitHub Actions workflows
+- outputs.tf    ARNs exposed for the workflows and main stack
 
-Note: State is stored in the bucket created by bootstrap/, under its own key
-(ci-oidc/terraform.tfstate), separate from the bootstrap and main stack state.
+Note: State is stored in the bucket created by bootstrap/
 This stack is applied by an admin, never by CI, so the pipeline can't modify the
 identity it runs as.
 ==============================================================================
