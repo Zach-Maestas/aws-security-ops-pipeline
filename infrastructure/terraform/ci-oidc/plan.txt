@@ -1,0 +1,789 @@
+data.aws_iam_policy_document.deploy_data: Reading...
+aws_iam_role_policy_attachment.deploy_security_permissions: Refreshing state... [id=secops-pipeline-github-actions-deploy/arn:aws:iam::124355647999:policy/secops-pipeline-github-actions-deploy-security]
+aws_iam_openid_connect_provider.github_actions: Refreshing state... [id=arn:aws:iam::124355647999:oidc-provider/token.actions.githubusercontent.com]
+data.aws_iam_policy_document.deploy_security_ops: Reading...
+data.aws_iam_policy_document.terraform_state: Reading...
+data.aws_iam_policy_document.plan_permissions: Reading...
+data.aws_iam_policy_document.deploy_iam: Reading...
+aws_iam_role_policy_attachment.deploy_permissions: Refreshing state... [id=secops-pipeline-github-actions-deploy/arn:aws:iam::124355647999:policy/secops-pipeline-github-actions-deploy-permissions]
+data.aws_iam_policy_document.deploy_permissions_boundary: Reading...
+data.aws_iam_policy_document.deploy_compute_network: Reading...
+data.aws_iam_policy_document.terraform_state: Read complete after 0s [id=3527148463]
+data.aws_iam_policy_document.deploy_data: Read complete after 0s [id=4057912559]
+data.aws_iam_policy_document.deploy_iam: Read complete after 0s [id=2875090481]
+data.aws_iam_policy_document.plan_permissions: Read complete after 0s [id=3943486180]
+data.aws_iam_policy_document.deploy_permissions_boundary: Read complete after 0s [id=1693556161]
+data.aws_iam_policy_document.deploy_security_ops: Read complete after 0s [id=2117171756]
+aws_iam_policy.terraform_state: Refreshing state... [id=arn:aws:iam::124355647999:policy/secops-pipeline-terraform-state-access]
+aws_iam_policy.deploy_permissions_boundary: Refreshing state... [id=arn:aws:iam::124355647999:policy/secops-pipeline-deploy-permissions-boundary]
+aws_iam_policy.plan_permissions: Refreshing state... [id=arn:aws:iam::124355647999:policy/secops-pipeline-github-actions-plan-permissions]
+data.aws_iam_policy_document.deploy_compute_network: Read complete after 0s [id=2466802097]
+aws_iam_policy.deploy_permissions: Refreshing state... [id=arn:aws:iam::124355647999:policy/secops-pipeline-github-actions-deploy-permissions]
+aws_iam_policy.deploy_security_permissions: Refreshing state... [id=arn:aws:iam::124355647999:policy/secops-pipeline-github-actions-deploy-security]
+aws_iam_role.github_actions_deploy: Refreshing state... [id=secops-pipeline-github-actions-deploy]
+aws_iam_role.github_actions_plan: Refreshing state... [id=secops-pipeline-github-actions-plan]
+aws_iam_role_policy_attachment.plan_permissions: Refreshing state... [id=secops-pipeline-github-actions-plan/arn:aws:iam::124355647999:policy/secops-pipeline-github-actions-plan-permissions]
+aws_iam_role_policy_attachment.plan_state: Refreshing state... [id=secops-pipeline-github-actions-plan/arn:aws:iam::124355647999:policy/secops-pipeline-terraform-state-access]
+aws_iam_role_policy_attachment.deploy_state: Refreshing state... [id=secops-pipeline-github-actions-deploy/arn:aws:iam::124355647999:policy/secops-pipeline-terraform-state-access]
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  + create
+  - destroy
+
+Terraform will perform the following actions:
+
+  # aws_iam_policy.deploy_compute_network will be created
+  + resource "aws_iam_policy" "deploy_compute_network" {
+      + arn              = (known after apply)
+      + attachment_count = (known after apply)
+      + description      = "Run and expose the app"
+      + id               = (known after apply)
+      + name             = "secops-pipeline-github-actions-deploy-compute-network"
+      + name_prefix      = (known after apply)
+      + path             = "/"
+      + policy           = jsonencode(
+            {
+              + Statement = [
+                  + {
+                      + Action   = [
+                          + "ecs:RegisterTaskDefinition",
+                          + "ecs:ListTaskDefinitions",
+                          + "ecs:DescribeTaskDefinition",
+                          + "ecs:DeregisterTaskDefinition",
+                          + "ecs:CreateCluster",
+                          + "ecr:GetAuthorizationToken",
+                        ]
+                      + Effect   = "Allow"
+                      + Resource = "*"
+                      + Sid      = "ECRECSGlobal"
+                    },
+                  + {
+                      + Action   = [
+                          + "ecr:UploadLayerPart",
+                          + "ecr:TagResource",
+                          + "ecr:PutLifecyclePolicy",
+                          + "ecr:PutImageTagMutability",
+                          + "ecr:PutImage",
+                          + "ecr:List*",
+                          + "ecr:InitiateLayerUpload",
+                          + "ecr:GetDownloadUrlForLayer",
+                          + "ecr:Describe*",
+                          + "ecr:DeleteRepository",
+                          + "ecr:CreateRepository",
+                          + "ecr:CompleteLayerUpload",
+                          + "ecr:BatchGetImage",
+                          + "ecr:BatchCheckLayerAvailability",
+                        ]
+                      + Effect   = "Allow"
+                      + Resource = "arn:aws:ecr:us-east-1:124355647999:repository/secops-pipeline-*"
+                      + Sid      = "ECR"
+                    },
+                  + {
+                      + Action   = "ecs:*"
+                      + Effect   = "Allow"
+                      + Resource = [
+                          + "arn:aws:ecs:us-east-1:124355647999:task/secops-pipeline-*/*",
+                          + "arn:aws:ecs:us-east-1:124355647999:task-definition/secops-pipeline-*:*",
+                          + "arn:aws:ecs:us-east-1:124355647999:service/secops-pipeline-*/*",
+                          + "arn:aws:ecs:us-east-1:124355647999:cluster/secops-pipeline-*",
+                        ]
+                      + Sid      = "ECS"
+                    },
+                  + {
+                      + Action   = [
+                          + "ec2:ReleaseAddress",
+                          + "ec2:Describe*",
+                          + "ec2:AllocateAddress",
+                          + "ec2:*Vpc*",
+                          + "ec2:*Tags*",
+                          + "ec2:*Subnet*",
+                          + "ec2:*SecurityGroup*",
+                          + "ec2:*RouteTable*",
+                          + "ec2:*Route",
+                          + "ec2:*NetworkAcl*",
+                          + "ec2:*NatGateway*",
+                          + "ec2:*InternetGateway*",
+                          + "ec2:*FlowLog*",
+                          + "ec2:*Address*",
+                        ]
+                      + Effect   = "Allow"
+                      + Resource = "*"
+                      + Sid      = "Networking"
+                    },
+                  + {
+                      + Action   = "elasticloadbalancing:*"
+                      + Effect   = "Allow"
+                      + Resource = "*"
+                      + Sid      = "ALB"
+                    },
+                  + {
+                      + Action   = [
+                          + "route53:ListResourceRecordSets",
+                          + "route53:ListHostedZones",
+                          + "route53:GetHostedZone",
+                          + "route53:GetChange",
+                          + "route53:ChangeResourceRecordSets",
+                        ]
+                      + Effect   = "Allow"
+                      + Resource = "*"
+                      + Sid      = "Route53"
+                    },
+                  + {
+                      + Action   = [
+                          + "acm:RequestCertificate",
+                          + "acm:ListTagsForCertificate",
+                          + "acm:ListCertificates",
+                          + "acm:DescribeCertificate",
+                          + "acm:DeleteCertificate",
+                          + "acm:AddTagsToCertificate",
+                        ]
+                      + Effect   = "Allow"
+                      + Resource = "*"
+                      + Sid      = "ACM"
+                    },
+                  + {
+                      + Action   = [
+                          + "logs:TagResource",
+                          + "logs:PutRetentionPolicy",
+                          + "logs:ListTagsLogGroup",
+                          + "logs:ListTagsForResource",
+                          + "logs:DeleteLogGroup",
+                          + "logs:CreateLogGroup",
+                        ]
+                      + Effect   = "Allow"
+                      + Resource = [
+                          + "arn:aws:logs:us-east-1:124355647999:log-group:*secops-pipeline*:*",
+                          + "arn:aws:logs:us-east-1:124355647999:log-group:*secops-pipeline*",
+                        ]
+                      + Sid      = "CloudWatchLogs"
+                    },
+                  + {
+                      + Action   = "logs:Describe*"
+                      + Effect   = "Allow"
+                      + Resource = "*"
+                      + Sid      = "CloudWatchLogsDescribe"
+                    },
+                ]
+              + Version   = "2012-10-17"
+            }
+        )
+      + policy_id        = (known after apply)
+      + tags             = {
+          + "Name" = "secops-pipeline-github-actions-deploy-compute-network"
+        }
+      + tags_all         = {
+          + "Name" = "secops-pipeline-github-actions-deploy-compute-network"
+        }
+    }
+
+  # aws_iam_policy.deploy_data will be created
+  + resource "aws_iam_policy" "deploy_data" {
+      + arn              = (known after apply)
+      + attachment_count = (known after apply)
+      + description      = "Database and secrets"
+      + id               = (known after apply)
+      + name             = "secops-pipeline-github-actions-deploy-data"
+      + name_prefix      = (known after apply)
+      + path             = "/"
+      + policy           = jsonencode(
+            {
+              + Statement = [
+                  + {
+                      + Action   = "rds:*"
+                      + Effect   = "Allow"
+                      + Resource = [
+                          + "arn:aws:rds:us-east-1:124355647999:subgrp:secops-pipeline-*",
+                          + "arn:aws:rds:us-east-1:124355647999:pg:secops-pipeline-*",
+                          + "arn:aws:rds:us-east-1:124355647999:db:secops-pipeline-*",
+                        ]
+                      + Sid      = "RDS"
+                    },
+                  + {
+                      + Action   = "rds:Describe*"
+                      + Effect   = "Allow"
+                      + Resource = "*"
+                      + Sid      = "RDSDescribe"
+                    },
+                  + {
+                      + Action   = [
+                          + "secretsmanager:TagResource",
+                          + "secretsmanager:PutSecretValue",
+                          + "secretsmanager:PutResourcePolicy",
+                          + "secretsmanager:GetSecretValue",
+                          + "secretsmanager:GetResourcePolicy",
+                          + "secretsmanager:Describe*",
+                          + "secretsmanager:DeleteSecret",
+                          + "secretsmanager:CreateSecret",
+                        ]
+                      + Effect   = "Allow"
+                      + Resource = [
+                          + "arn:aws:secretsmanager:us-east-1:124355647999:secret:secops-pipeline/*",
+                          + "arn:aws:secretsmanager:us-east-1:124355647999:secret:secops-pipeline-*",
+                          + "arn:aws:secretsmanager:us-east-1:124355647999:secret:rds!*",
+                        ]
+                      + Sid      = "SecretsManager"
+                    },
+                  + {
+                      + Action   = [
+                          + "kms:List*",
+                          + "kms:GetKeyPolicy",
+                          + "kms:Describe*",
+                        ]
+                      + Effect   = "Allow"
+                      + Resource = "*"
+                      + Sid      = "KMS"
+                    },
+                ]
+              + Version   = "2012-10-17"
+            }
+        )
+      + policy_id        = (known after apply)
+      + tags             = {
+          + "Name" = "secops-pipeline-github-actions-deploy-data"
+        }
+      + tags_all         = {
+          + "Name" = "secops-pipeline-github-actions-deploy-data"
+        }
+    }
+
+  # aws_iam_policy.deploy_iam will be created
+  + resource "aws_iam_policy" "deploy_iam" {
+      + arn              = (known after apply)
+      + attachment_count = (known after apply)
+      + description      = "IAM for project roles/policies (ECS task + Lambda roles). Most sensitive; isolated for review"
+      + id               = (known after apply)
+      + name             = "secops-pipeline-github-actions-deploy-iam"
+      + name_prefix      = (known after apply)
+      + path             = "/"
+      + policy           = jsonencode(
+            {
+              + Statement = [
+                  + {
+                      + Action   = [
+                          + "iam:UpdateRole",
+                          + "iam:UntagRole",
+                          + "iam:TagRole",
+                          + "iam:TagPolicy",
+                          + "iam:PutRolePolicy",
+                          + "iam:PassRole",
+                          + "iam:ListRolePolicies",
+                          + "iam:ListPolicyVersions",
+                          + "iam:ListInstanceProfilesForRole",
+                          + "iam:ListAttachedRolePolicies",
+                          + "iam:GetRolePolicy",
+                          + "iam:GetRole",
+                          + "iam:GetPolicyVersion",
+                          + "iam:GetPolicy",
+                          + "iam:DetachRolePolicy",
+                          + "iam:DeleteRolePolicy",
+                          + "iam:DeleteRole",
+                          + "iam:DeletePolicyVersion",
+                          + "iam:DeletePolicy",
+                          + "iam:CreateRole",
+                          + "iam:CreatePolicyVersion",
+                          + "iam:CreatePolicy",
+                          + "iam:AttachRolePolicy",
+                        ]
+                      + Effect   = "Allow"
+                      + Resource = [
+                          + "arn:aws:iam::124355647999:role/secops-pipeline-*",
+                          + "arn:aws:iam::124355647999:policy/secops-pipeline-*",
+                        ]
+                      + Sid      = "IAMRoles"
+                    },
+                ]
+              + Version   = "2012-10-17"
+            }
+        )
+      + policy_id        = (known after apply)
+      + tags             = {
+          + "Name" = "secops-pipeline-github-actions-deploy-iam"
+        }
+      + tags_all         = {
+          + "Name" = "secops-pipeline-github-actions-deploy-iam"
+        }
+    }
+
+  # aws_iam_policy.deploy_permissions will be destroyed
+  # (because aws_iam_policy.deploy_permissions is not in configuration)
+  - resource "aws_iam_policy" "deploy_permissions" {
+      - arn              = "arn:aws:iam::124355647999:policy/secops-pipeline-github-actions-deploy-permissions" -> null
+      - attachment_count = 1 -> null
+      - description      = "Infrastructure provisioning permissions for terraform apply" -> null
+      - id               = "arn:aws:iam::124355647999:policy/secops-pipeline-github-actions-deploy-permissions" -> null
+      - name             = "secops-pipeline-github-actions-deploy-permissions" -> null
+      - path             = "/" -> null
+      - policy           = jsonencode(
+            {
+              - Statement = [
+                  - {
+                      - Action   = [
+                          - "ecs:RegisterTaskDefinition",
+                          - "ecs:ListTaskDefinitions",
+                          - "ecs:DescribeTaskDefinition",
+                          - "ecs:DeregisterTaskDefinition",
+                          - "ecs:CreateCluster",
+                          - "ecr:GetAuthorizationToken",
+                        ]
+                      - Effect   = "Allow"
+                      - Resource = "*"
+                      - Sid      = "ECRECSGlobal"
+                    },
+                  - {
+                      - Action   = [
+                          - "ecr:UploadLayerPart",
+                          - "ecr:TagResource",
+                          - "ecr:PutLifecyclePolicy",
+                          - "ecr:PutImageTagMutability",
+                          - "ecr:PutImage",
+                          - "ecr:List*",
+                          - "ecr:InitiateLayerUpload",
+                          - "ecr:GetDownloadUrlForLayer",
+                          - "ecr:Describe*",
+                          - "ecr:DeleteRepository",
+                          - "ecr:CreateRepository",
+                          - "ecr:CompleteLayerUpload",
+                          - "ecr:BatchGetImage",
+                          - "ecr:BatchCheckLayerAvailability",
+                        ]
+                      - Effect   = "Allow"
+                      - Resource = "arn:aws:ecr:us-east-1:124355647999:repository/secops-pipeline-*"
+                      - Sid      = "ECR"
+                    },
+                  - {
+                      - Action   = "ecs:*"
+                      - Effect   = "Allow"
+                      - Resource = [
+                          - "arn:aws:ecs:us-east-1:124355647999:task/secops-pipeline-*/*",
+                          - "arn:aws:ecs:us-east-1:124355647999:task-definition/secops-pipeline-*:*",
+                          - "arn:aws:ecs:us-east-1:124355647999:service/secops-pipeline-*/*",
+                          - "arn:aws:ecs:us-east-1:124355647999:cluster/secops-pipeline-*",
+                        ]
+                      - Sid      = "ECS"
+                    },
+                  - {
+                      - Action   = [
+                          - "ec2:ReleaseAddress",
+                          - "ec2:Describe*",
+                          - "ec2:AllocateAddress",
+                          - "ec2:*Vpc*",
+                          - "ec2:*Tags*",
+                          - "ec2:*Subnet*",
+                          - "ec2:*SecurityGroup*",
+                          - "ec2:*RouteTable*",
+                          - "ec2:*Route",
+                          - "ec2:*NetworkAcl*",
+                          - "ec2:*NatGateway*",
+                          - "ec2:*InternetGateway*",
+                          - "ec2:*FlowLog*",
+                          - "ec2:*Address*",
+                        ]
+                      - Effect   = "Allow"
+                      - Resource = "*"
+                      - Sid      = "Networking"
+                    },
+                  - {
+                      - Action   = "rds:*"
+                      - Effect   = "Allow"
+                      - Resource = [
+                          - "arn:aws:rds:us-east-1:124355647999:subgrp:secops-pipeline-*",
+                          - "arn:aws:rds:us-east-1:124355647999:pg:secops-pipeline-*",
+                          - "arn:aws:rds:us-east-1:124355647999:db:secops-pipeline-*",
+                        ]
+                      - Sid      = "RDS"
+                    },
+                  - {
+                      - Action   = "rds:Describe*"
+                      - Effect   = "Allow"
+                      - Resource = "*"
+                      - Sid      = "RDSDescribe"
+                    },
+                  - {
+                      - Action   = "elasticloadbalancing:*"
+                      - Effect   = "Allow"
+                      - Resource = "*"
+                      - Sid      = "ALB"
+                    },
+                  - {
+                      - Action   = [
+                          - "iam:UpdateRole",
+                          - "iam:UntagRole",
+                          - "iam:TagRole",
+                          - "iam:TagPolicy",
+                          - "iam:PutRolePolicy",
+                          - "iam:PassRole",
+                          - "iam:ListRolePolicies",
+                          - "iam:ListPolicyVersions",
+                          - "iam:ListInstanceProfilesForRole",
+                          - "iam:ListAttachedRolePolicies",
+                          - "iam:GetRolePolicy",
+                          - "iam:GetRole",
+                          - "iam:GetPolicyVersion",
+                          - "iam:GetPolicy",
+                          - "iam:DetachRolePolicy",
+                          - "iam:DeleteRolePolicy",
+                          - "iam:DeleteRole",
+                          - "iam:DeletePolicyVersion",
+                          - "iam:DeletePolicy",
+                          - "iam:CreateRole",
+                          - "iam:CreatePolicyVersion",
+                          - "iam:CreatePolicy",
+                          - "iam:AttachRolePolicy",
+                        ]
+                      - Effect   = "Allow"
+                      - Resource = [
+                          - "arn:aws:iam::124355647999:role/secops-pipeline-*",
+                          - "arn:aws:iam::124355647999:policy/secops-pipeline-*",
+                        ]
+                      - Sid      = "IAMRoles"
+                    },
+                  - {
+                      - Action   = [
+                          - "secretsmanager:TagResource",
+                          - "secretsmanager:PutSecretValue",
+                          - "secretsmanager:PutResourcePolicy",
+                          - "secretsmanager:GetSecretValue",
+                          - "secretsmanager:GetResourcePolicy",
+                          - "secretsmanager:Describe*",
+                          - "secretsmanager:DeleteSecret",
+                          - "secretsmanager:CreateSecret",
+                        ]
+                      - Effect   = "Allow"
+                      - Resource = [
+                          - "arn:aws:secretsmanager:us-east-1:124355647999:secret:secops-pipeline/*",
+                          - "arn:aws:secretsmanager:us-east-1:124355647999:secret:secops-pipeline-*",
+                          - "arn:aws:secretsmanager:us-east-1:124355647999:secret:rds!*",
+                        ]
+                      - Sid      = "SecretsManager"
+                    },
+                  - {
+                      - Action   = [
+                          - "logs:TagResource",
+                          - "logs:PutRetentionPolicy",
+                          - "logs:ListTagsLogGroup",
+                          - "logs:ListTagsForResource",
+                          - "logs:DeleteLogGroup",
+                          - "logs:CreateLogGroup",
+                        ]
+                      - Effect   = "Allow"
+                      - Resource = [
+                          - "arn:aws:logs:us-east-1:124355647999:log-group:*secops-pipeline*:*",
+                          - "arn:aws:logs:us-east-1:124355647999:log-group:*secops-pipeline*",
+                        ]
+                      - Sid      = "CloudWatchLogs"
+                    },
+                  - {
+                      - Action   = "logs:Describe*"
+                      - Effect   = "Allow"
+                      - Resource = "*"
+                      - Sid      = "CloudWatchLogsDescribe"
+                    },
+                ]
+              - Version   = "2012-10-17"
+            }
+        ) -> null
+      - policy_id        = "ANPARZ5BMTH7VNTOLX4VU" -> null
+      - tags             = {
+          - "Name" = "secops-pipeline-github-actions-deploy-permissions"
+        } -> null
+      - tags_all         = {
+          - "Name" = "secops-pipeline-github-actions-deploy-permissions"
+        } -> null
+        # (1 unchanged attribute hidden)
+    }
+
+  # aws_iam_policy.deploy_security_ops will be created
+  + resource "aws_iam_policy" "deploy_security_ops" {
+      + arn              = (known after apply)
+      + attachment_count = (known after apply)
+      + description      = "Detection + remediation tooling"
+      + id               = (known after apply)
+      + name             = "secops-pipeline-github-actions-deploy-security-ops"
+      + name_prefix      = (known after apply)
+      + path             = "/"
+      + policy           = jsonencode(
+            {
+              + Statement = [
+                  + {
+                      + Action   = "cloudtrail:*"
+                      + Effect   = "Allow"
+                      + Resource = "*"
+                      + Sid      = "CloudTrail"
+                    },
+                  + {
+                      + Action   = "s3:*"
+                      + Effect   = "Allow"
+                      + Resource = [
+                          + "arn:aws:s3:::secops-pipeline-*/*",
+                          + "arn:aws:s3:::secops-pipeline-*",
+                        ]
+                      + Sid      = "S3CloudTrail"
+                    },
+                  + {
+                      + Action   = [
+                          + "guardduty:UpdateDetectorFeatures",
+                          + "guardduty:UpdateDetector",
+                          + "guardduty:TagResource",
+                          + "guardduty:List*",
+                          + "guardduty:Get*",
+                          + "guardduty:DeleteDetector",
+                          + "guardduty:CreateDetector",
+                        ]
+                      + Effect   = "Allow"
+                      + Resource = "*"
+                      + Sid      = "GuardDuty"
+                    },
+                  + {
+                      + Action   = [
+                          + "securityhub:UpdateSecurityHubConfiguration",
+                          + "securityhub:Get*",
+                          + "securityhub:EnableSecurityHub",
+                          + "securityhub:DisableSecurityHub",
+                          + "securityhub:Describe*",
+                          + "securityhub:BatchEnableStandards",
+                          + "securityhub:BatchDisableStandards",
+                        ]
+                      + Effect   = "Allow"
+                      + Resource = "*"
+                      + Sid      = "SecurityHub"
+                    },
+                  + {
+                      + Action   = "lambda:*"
+                      + Effect   = "Allow"
+                      + Resource = "arn:aws:lambda:us-east-1:124355647999:function:secops-pipeline-*"
+                      + Sid      = "Lambda"
+                    },
+                  + {
+                      + Action   = [
+                          + "events:TagResource",
+                          + "events:RemoveTargets",
+                          + "events:PutTargets",
+                          + "events:PutRule",
+                          + "events:List*",
+                          + "events:Describe*",
+                          + "events:DeleteRule",
+                        ]
+                      + Effect   = "Allow"
+                      + Resource = "arn:aws:events:us-east-1:124355647999:rule/secops-pipeline-*"
+                      + Sid      = "EventBridge"
+                    },
+                  + {
+                      + Action   = [
+                          + "sns:Unsubscribe",
+                          + "sns:TagResource",
+                          + "sns:Subscribe",
+                          + "sns:SetTopicAttributes",
+                          + "sns:List*",
+                          + "sns:Get*",
+                          + "sns:DeleteTopic",
+                          + "sns:CreateTopic",
+                        ]
+                      + Effect   = "Allow"
+                      + Resource = "arn:aws:sns:us-east-1:124355647999:secops-pipeline-*"
+                      + Sid      = "SNS"
+                    },
+                ]
+              + Version   = "2012-10-17"
+            }
+        )
+      + policy_id        = (known after apply)
+      + tags             = {
+          + "Name" = "secops-pipeline-github-actions-deploy-security-ops"
+        }
+      + tags_all         = {
+          + "Name" = "secops-pipeline-github-actions-deploy-security-ops"
+        }
+    }
+
+  # aws_iam_policy.deploy_security_permissions will be destroyed
+  # (because aws_iam_policy.deploy_security_permissions is not in configuration)
+  - resource "aws_iam_policy" "deploy_security_permissions" {
+      - arn              = "arn:aws:iam::124355647999:policy/secops-pipeline-github-actions-deploy-security" -> null
+      - attachment_count = 1 -> null
+      - description      = "Security operations permissions for terraform apply" -> null
+      - id               = "arn:aws:iam::124355647999:policy/secops-pipeline-github-actions-deploy-security" -> null
+      - name             = "secops-pipeline-github-actions-deploy-security" -> null
+      - path             = "/" -> null
+      - policy           = jsonencode(
+            {
+              - Statement = [
+                  - {
+                      - Action   = "cloudtrail:*"
+                      - Effect   = "Allow"
+                      - Resource = "*"
+                      - Sid      = "CloudTrail"
+                    },
+                  - {
+                      - Action   = [
+                          - "guardduty:UpdateDetectorFeatures",
+                          - "guardduty:UpdateDetector",
+                          - "guardduty:TagResource",
+                          - "guardduty:List*",
+                          - "guardduty:Get*",
+                          - "guardduty:DeleteDetector",
+                          - "guardduty:CreateDetector",
+                        ]
+                      - Effect   = "Allow"
+                      - Resource = "*"
+                      - Sid      = "GuardDuty"
+                    },
+                  - {
+                      - Action   = [
+                          - "securityhub:UpdateSecurityHubConfiguration",
+                          - "securityhub:Get*",
+                          - "securityhub:EnableSecurityHub",
+                          - "securityhub:DisableSecurityHub",
+                          - "securityhub:Describe*",
+                          - "securityhub:BatchEnableStandards",
+                          - "securityhub:BatchDisableStandards",
+                        ]
+                      - Effect   = "Allow"
+                      - Resource = "*"
+                      - Sid      = "SecurityHub"
+                    },
+                  - {
+                      - Action   = "lambda:*"
+                      - Effect   = "Allow"
+                      - Resource = "arn:aws:lambda:us-east-1:124355647999:function:secops-pipeline-*"
+                      - Sid      = "Lambda"
+                    },
+                  - {
+                      - Action   = [
+                          - "events:TagResource",
+                          - "events:RemoveTargets",
+                          - "events:PutTargets",
+                          - "events:PutRule",
+                          - "events:List*",
+                          - "events:Describe*",
+                          - "events:DeleteRule",
+                        ]
+                      - Effect   = "Allow"
+                      - Resource = "arn:aws:events:us-east-1:124355647999:rule/secops-pipeline-*"
+                      - Sid      = "EventBridge"
+                    },
+                  - {
+                      - Action   = [
+                          - "sns:Unsubscribe",
+                          - "sns:TagResource",
+                          - "sns:Subscribe",
+                          - "sns:SetTopicAttributes",
+                          - "sns:List*",
+                          - "sns:Get*",
+                          - "sns:DeleteTopic",
+                          - "sns:CreateTopic",
+                        ]
+                      - Effect   = "Allow"
+                      - Resource = "arn:aws:sns:us-east-1:124355647999:secops-pipeline-*"
+                      - Sid      = "SNS"
+                    },
+                  - {
+                      - Action   = [
+                          - "route53:ListResourceRecordSets",
+                          - "route53:ListHostedZones",
+                          - "route53:GetHostedZone",
+                          - "route53:GetChange",
+                          - "route53:ChangeResourceRecordSets",
+                        ]
+                      - Effect   = "Allow"
+                      - Resource = "*"
+                      - Sid      = "Route53"
+                    },
+                  - {
+                      - Action   = [
+                          - "acm:RequestCertificate",
+                          - "acm:ListTagsForCertificate",
+                          - "acm:ListCertificates",
+                          - "acm:DescribeCertificate",
+                          - "acm:DeleteCertificate",
+                          - "acm:AddTagsToCertificate",
+                        ]
+                      - Effect   = "Allow"
+                      - Resource = "*"
+                      - Sid      = "ACM"
+                    },
+                  - {
+                      - Action   = "s3:*"
+                      - Effect   = "Allow"
+                      - Resource = [
+                          - "arn:aws:s3:::secops-pipeline-*/*",
+                          - "arn:aws:s3:::secops-pipeline-*",
+                        ]
+                      - Sid      = "S3CloudTrail"
+                    },
+                  - {
+                      - Action   = [
+                          - "kms:List*",
+                          - "kms:GetKeyPolicy",
+                          - "kms:Describe*",
+                        ]
+                      - Effect   = "Allow"
+                      - Resource = "*"
+                      - Sid      = "KMS"
+                    },
+                ]
+              - Version   = "2012-10-17"
+            }
+        ) -> null
+      - policy_id        = "ANPARZ5BMTH726FDEHZYH" -> null
+      - tags             = {
+          - "Name" = "secops-pipeline-github-actions-deploy-security"
+        } -> null
+      - tags_all         = {
+          - "Name" = "secops-pipeline-github-actions-deploy-security"
+        } -> null
+        # (1 unchanged attribute hidden)
+    }
+
+  # aws_iam_role_policy_attachment.deploy_compute_network will be created
+  + resource "aws_iam_role_policy_attachment" "deploy_compute_network" {
+      + id         = (known after apply)
+      + policy_arn = (known after apply)
+      + role       = "secops-pipeline-github-actions-deploy"
+    }
+
+  # aws_iam_role_policy_attachment.deploy_data will be created
+  + resource "aws_iam_role_policy_attachment" "deploy_data" {
+      + id         = (known after apply)
+      + policy_arn = (known after apply)
+      + role       = "secops-pipeline-github-actions-deploy"
+    }
+
+  # aws_iam_role_policy_attachment.deploy_iam will be created
+  + resource "aws_iam_role_policy_attachment" "deploy_iam" {
+      + id         = (known after apply)
+      + policy_arn = (known after apply)
+      + role       = "secops-pipeline-github-actions-deploy"
+    }
+
+  # aws_iam_role_policy_attachment.deploy_permissions will be destroyed
+  # (because aws_iam_role_policy_attachment.deploy_permissions is not in configuration)
+  - resource "aws_iam_role_policy_attachment" "deploy_permissions" {
+      - id         = "secops-pipeline-github-actions-deploy/arn:aws:iam::124355647999:policy/secops-pipeline-github-actions-deploy-permissions" -> null
+      - policy_arn = "arn:aws:iam::124355647999:policy/secops-pipeline-github-actions-deploy-permissions" -> null
+      - role       = "secops-pipeline-github-actions-deploy" -> null
+    }
+
+  # aws_iam_role_policy_attachment.deploy_security_ops will be created
+  + resource "aws_iam_role_policy_attachment" "deploy_security_ops" {
+      + id         = (known after apply)
+      + policy_arn = (known after apply)
+      + role       = "secops-pipeline-github-actions-deploy"
+    }
+
+  # aws_iam_role_policy_attachment.deploy_security_permissions will be destroyed
+  # (because aws_iam_role_policy_attachment.deploy_security_permissions is not in configuration)
+  - resource "aws_iam_role_policy_attachment" "deploy_security_permissions" {
+      - id         = "secops-pipeline-github-actions-deploy/arn:aws:iam::124355647999:policy/secops-pipeline-github-actions-deploy-security" -> null
+      - policy_arn = "arn:aws:iam::124355647999:policy/secops-pipeline-github-actions-deploy-security" -> null
+      - role       = "secops-pipeline-github-actions-deploy" -> null
+    }
+
+Plan: 8 to add, 0 to change, 4 to destroy.
+
+─────────────────────────────────────────────────────────────────────────────
+
+Saved the plan to: tfplan
+
+To perform exactly these actions, run the following command to apply:
+    terraform apply "tfplan"
