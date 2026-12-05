@@ -139,13 +139,12 @@ Evidence artifacts for all phases are in [`docs/`](docs/) — see [Security Desi
 ├── docs/                     # Security design, incident narratives, evidence
 ├── infrastructure/
 │   ├── scripts/
-│   │   ├── aws-lambda/       # Python Lambda functions (IAM revoke, SG revoke)
 │   │   ├── db-init/          # DB initialization container
 │   │   └── deploy/           # Build, init, and scale scripts
 │   └── terraform/
-│       ├── backend-state-init/   # Bootstrap for remote state (S3 + DynamoDB)
+│       ├── bootstrap/            # Remote state bucket (S3 native locking)
 │       ├── ci-oidc/              # GitHub Actions OIDC federation
-│       └── modules/              # network, app, data, secrets, acm, security-ops
+│       └── modules/              # network, app, data, secrets, acm, security-ops (+ Lambdas)
 ├── .github/
 │   └── workflows/
 │       ├── pr-checks.yml         # Security scans + terraform plan on PRs

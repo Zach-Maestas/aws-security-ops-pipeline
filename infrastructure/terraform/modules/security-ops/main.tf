@@ -62,7 +62,7 @@ data "aws_iam_policy_document" "cloudtrail_s3_access" {
     condition {
       test     = "StringEquals"
       variable = "aws:SourceArn"
-      values   = ["arn:${data.aws_partition.current.partition}:cloudtrail:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:trail/${var.project}-cloudtrail"]
+      values   = ["arn:${data.aws_partition.current.partition}:cloudtrail:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:trail/${var.project}-cloudtrail"]
     }
   }
 
@@ -86,7 +86,7 @@ data "aws_iam_policy_document" "cloudtrail_s3_access" {
     condition {
       test     = "StringEquals"
       variable = "aws:SourceArn"
-      values   = ["arn:${data.aws_partition.current.partition}:cloudtrail:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:trail/${var.project}-cloudtrail"]
+      values   = ["arn:${data.aws_partition.current.partition}:cloudtrail:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:trail/${var.project}-cloudtrail"]
     }
   }
 }
@@ -291,7 +291,7 @@ data "aws_iam_policy_document" "lambda_remediation_permissions" {
     effect  = "Allow"
     actions = ["ec2:RevokeSecurityGroupIngress"]
     resources = [
-      "arn:${data.aws_partition.current.partition}:ec2:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:security-group/*"
+      "arn:${data.aws_partition.current.partition}:ec2:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:security-group/*"
     ]
   }
   statement {
@@ -303,7 +303,7 @@ data "aws_iam_policy_document" "lambda_remediation_permissions" {
       "logs:PutLogEvents"
     ]
     resources = [
-      "arn:${data.aws_partition.current.partition}:logs:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:log-group:/aws/lambda/${var.project}-*:*"
+      "arn:${data.aws_partition.current.partition}:logs:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:log-group:/aws/lambda/${var.project}-*:*"
     ]
   }
   statement {
@@ -334,15 +334,15 @@ resource "aws_iam_role_policy_attachment" "lambda_remediation_policy_attach" {
 # Package Python code for 'iam_admin_revoke.py'
 data "archive_file" "iam_admin_policy_revoke" {
   type        = "zip"
-  source_file = "${path.root}/../scripts/aws-lambda/iam_admin_revoke.py"
-  output_path = "${path.root}/../scripts/aws-lambda/iam_admin_revoke.zip"
+  source_file = "${path.module}/lambda/iam_admin_revoke.py"
+  output_path = "${path.module}/lambda/iam_admin_revoke.zip"
 }
 
 # Package Python code for 'sg_ingress_revoke.py'
 data "archive_file" "sg_ingress_revoke" {
   type        = "zip"
-  source_file = "${path.root}/../scripts/aws-lambda/sg_ingress_revoke.py"
-  output_path = "${path.root}/../scripts/aws-lambda/sg_ingress_revoke.zip"
+  source_file = "${path.module}/lambda/sg_ingress_revoke.py"
+  output_path = "${path.module}/lambda/sg_ingress_revoke.zip"
 }
 
 # Lambda function to revoke AdministratorAccess from an IAM role
