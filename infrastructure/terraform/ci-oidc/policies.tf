@@ -1,5 +1,7 @@
 # =============================================================================
-# Shared Policy: Terraform State Access (both roles need this)
+# Terraform State Access
+# Shared (plan + deploy): read state, manage the lock file
+# Deploy only: write state
 # =============================================================================
 
 data "aws_iam_policy_document" "terraform_state" {
@@ -7,28 +9,55 @@ data "aws_iam_policy_document" "terraform_state" {
     sid       = "S3BucketList"
     effect    = "Allow"
     actions   = ["s3:ListBucket"]
-    resources = ["arn:aws:s3:::${local.state_bucket}"]
+    resources = ["arn:aws:s3:::${var.state_bucket}"]
   }
 
-  # Main stack state + S3 native lock file only (not the bootstrap or ci-oidc state)
   statement {
-    sid     = "S3StateObjects"
+    sid     = "ReadState"
     effect  = "Allow"
-    actions = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+    actions = ["s3:GetObject"]
     resources = [
-      "arn:aws:s3:::${local.state_bucket}/${local.state_key}",
-      "arn:aws:s3:::${local.state_bucket}/${local.state_key}.tflock",
+      "arn:aws:s3:::${var.state_bucket}/${var.state_key}",
+      "arn:aws:s3:::${var.state_bucket}/${var.state_key}.tflock",
     ]
+  }
+
+  statement {
+    sid       = "ManageLockFile"
+    effect    = "Allow"
+    actions   = ["s3:PutObject", "s3:DeleteObject"]
+    resources = ["arn:aws:s3:::${var.state_bucket}/${var.state_key}.tflock"]
   }
 }
 
+
 resource "aws_iam_policy" "terraform_state" {
-  name        = "${local.project}-terraform-state-access"
+  name        = "${var.project}-terraform-state-access"
   description = "S3 access for Terraform remote state and lock file"
   policy      = data.aws_iam_policy_document.terraform_state.json
 
   tags = {
-    Name = "${local.project}-terraform-state-access"
+    Name = "${var.project}-terraform-state-access"
+  }
+}
+
+# Deploy role only: write state (apply)
+data "aws_iam_policy_document" "terraform_state_write" {
+  statement {
+    sid       = "WriteState"
+    effect    = "Allow"
+    actions   = ["s3:PutObject"]
+    resources = ["arn:aws:s3:::${var.state_bucket}/${var.state_key}"]
+  }
+}
+
+resource "aws_iam_policy" "terraform_state_write" {
+  name        = "${var.project}-github-actions-deploy-state-write"
+  description = "S3 access for writing to Terraform state"
+  policy      = data.aws_iam_policy_document.terraform_state_write.json
+
+  tags = {
+    Name = "${var.project}-github-actions-deploy-state-write"
   }
 }
 
@@ -37,63 +66,65 @@ resource "aws_iam_policy" "terraform_state" {
 # =============================================================================
 
 data "aws_iam_policy_document" "plan_permissions" {
-  # Read-only across services terraform plan needs to inspect
+  # Configuration reads across services terraform plan inspects
   statement {
-    sid    = "ReadOnlyForPlan"
+    sid    = "ReadOnlyConfig"
     effect = "Allow"
     actions = [
       "ec2:Describe*",
-      "ecs:Describe*",
-      "ecs:List*",
-      "ecr:Describe*",
-      "ecr:List*",
-      "ecr:GetAuthorizationToken",
-      "rds:Describe*",
-      "rds:ListTagsForResource",
-      "s3:Get*",
-      "s3:ListBucket",
-      "iam:Get*",
-      "iam:List*",
-      "secretsmanager:Describe*",
-      "secretsmanager:GetResourcePolicy",
+      "ecs:Describe*", "ecs:List*",
+      "ecr:Describe*", "ecr:List*", "ecr:GetAuthorizationToken",
+      "rds:Describe*", "rds:ListTagsForResource",
+      "iam:Get*", "iam:List*",
+      "secretsmanager:Describe*", "secretsmanager:GetResourcePolicy",
       "elasticloadbalancing:Describe*",
-      "logs:Describe*",
-      "logs:GetLogEvents",
-      "logs:ListTagsForResource",
-      "logs:ListTagsLogGroup",
-      "cloudtrail:Describe*",
-      "cloudtrail:GetTrailStatus",
-      "cloudtrail:ListTags",
-      "cloudtrail:GetEventSelectors",
-      "cloudtrail:GetInsightSelectors",
-      "guardduty:Get*",
-      "guardduty:List*",
-      "securityhub:Describe*",
-      "securityhub:Get*",
-      "lambda:Get*",
+      "logs:Describe*", "logs:ListTagsForResource", "logs:ListTagsLogGroup",
+      "cloudtrail:Describe*", "cloudtrail:GetTrailStatus", "cloudtrail:ListTags",
+      "cloudtrail:GetEventSelectors", "cloudtrail:GetInsightSelectors",
+      "guardduty:Get*", "guardduty:List*",
+      "securityhub:Describe*", "securityhub:Get*",
       "lambda:List*",
-      "events:Describe*",
-      "events:List*",
-      "sns:Get*",
-      "sns:List*",
-      "route53:GetHostedZone",
-      "route53:ListResourceRecordSets",
-      "acm:Describe*",
-      "acm:List*",
-      "kms:Describe*",
-      "kms:List*"
+      "events:Describe*", "events:List*",
+      "sns:Get*", "sns:List*",
+      "route53:GetHostedZone", "route53:ListResourceRecordSets",
+      "acm:Describe*", "acm:List*",
+      "kms:Describe*", "kms:List*"
     ]
     resources = ["*"]
+  }
+
+  # S3 bucket configuration, project buckets only
+  statement {
+    sid       = "S3ProjectBucketConfig"
+    effect    = "Allow"
+    actions   = ["s3:Get*", "s3:ListBucket"]
+    resources = ["arn:aws:s3:::${var.project}-*"]
+  }
+
+  # Lambda configuration, project functions only (GetFunction exposes code and env vars)
+  statement {
+    sid       = "LambdaProjectFunctions"
+    effect    = "Allow"
+    actions   = ["lambda:Get*"]
+    resources = ["arn:aws:lambda:${var.region}:${var.account_id}:function:${var.project}-*"]
+  }
+
+  # Plan never needs object contents ("*" in IAM also matches "/")
+  statement {
+    sid       = "DenyObjectReads"
+    effect    = "Deny"
+    actions   = ["s3:GetObject*"]
+    resources = ["arn:aws:s3:::${var.project}-*/*"]
   }
 }
 
 resource "aws_iam_policy" "plan_permissions" {
-  name        = "${local.project}-github-actions-plan-permissions"
+  name        = "${var.project}-github-actions-plan-permissions"
   description = "Read-only permissions for terraform plan in PR workflows"
   policy      = data.aws_iam_policy_document.plan_permissions.json
 
   tags = {
-    Name = "${local.project}-github-actions-plan-permissions"
+    Name = "${var.project}-github-actions-plan-permissions"
   }
 }
 
@@ -102,11 +133,10 @@ resource "aws_iam_policy" "plan_permissions" {
 # =============================================================================
 
 # ------------------------------------------------------------
-# Application (1/4): 
+# Application (1/4):
 # Run and expose the app: ECR, ECS, VPC networking, ALB, DNS/TLS, app logs
 # ------------------------------------------------------------
 data "aws_iam_policy_document" "deploy_compute_network" {
-  # ECR + ECS global (actions that don't support resource-level ARNs)
   statement {
     sid    = "ECRECSGlobal"
     effect = "Allow"
@@ -133,7 +163,7 @@ data "aws_iam_policy_document" "deploy_compute_network" {
       "ecr:TagResource", "ecr:PutLifecyclePolicy", "ecr:PutImageTagMutability"
     ]
     resources = [
-      "arn:aws:ecr:${local.region}:${local.account_id}:repository/${local.project}-*"
+      "arn:aws:ecr:${var.region}:${var.account_id}:repository/${var.project}-*"
     ]
   }
 
@@ -143,14 +173,21 @@ data "aws_iam_policy_document" "deploy_compute_network" {
     effect  = "Allow"
     actions = ["ecs:*"]
     resources = [
-      "arn:aws:ecs:${local.region}:${local.account_id}:cluster/${local.project}-*",
-      "arn:aws:ecs:${local.region}:${local.account_id}:service/${local.project}-*/*",
-      "arn:aws:ecs:${local.region}:${local.account_id}:task-definition/${local.project}-*:*",
-      "arn:aws:ecs:${local.region}:${local.account_id}:task/${local.project}-*/*"
+      "arn:aws:ecs:${var.region}:${var.account_id}:cluster/${var.project}-*",
+      "arn:aws:ecs:${var.region}:${var.account_id}:service/${var.project}-*/*",
+      "arn:aws:ecs:${var.region}:${var.account_id}:task-definition/${var.project}-*:*",
+      "arn:aws:ecs:${var.region}:${var.account_id}:task/${var.project}-*/*"
     ]
   }
 
-  # VPC + Networking
+  # ECS: block shelling into containers 
+  statement {
+    sid       = "DenyECSExec"
+    effect    = "Deny"
+    actions   = ["ecs:ExecuteCommand"]
+    resources = ["*"]
+  }
+
   statement {
     sid    = "Networking"
     effect = "Allow"
@@ -163,7 +200,6 @@ data "aws_iam_policy_document" "deploy_compute_network" {
     resources = ["*"]
   }
 
-  # ALB
   statement {
     sid    = "ALB"
     effect = "Allow"
@@ -173,19 +209,24 @@ data "aws_iam_policy_document" "deploy_compute_network" {
     resources = ["*"]
   }
 
-  # Route 53
   statement {
-    sid    = "Route53"
+    sid    = "Route53Zone"
     effect = "Allow"
     actions = [
-      "route53:ChangeResourceRecordSets", "route53:GetHostedZone",
-      "route53:ListResourceRecordSets", "route53:GetChange",
-      "route53:ListHostedZones"
+      "route53:ChangeResourceRecordSets",
+      "route53:GetHostedZone",
+      "route53:ListResourceRecordSets",
     ]
+    resources = ["arn:aws:route53:::hostedzone/${var.route53_zone_id}"]
+  }
+
+  statement {
+    sid       = "Route53Global"
+    effect    = "Allow"
+    actions   = ["route53:GetChange", "route53:ListHostedZones"]
     resources = ["*"]
   }
 
-  # ACM
   statement {
     sid    = "ACM"
     effect = "Allow"
@@ -197,7 +238,6 @@ data "aws_iam_policy_document" "deploy_compute_network" {
     resources = ["*"]
   }
 
-  # CloudWatch Logs
   statement {
     sid    = "CloudWatchLogs"
     effect = "Allow"
@@ -207,8 +247,8 @@ data "aws_iam_policy_document" "deploy_compute_network" {
       "logs:ListTagsLogGroup", "logs:ListTagsForResource"
     ]
     resources = [
-      "arn:aws:logs:${local.region}:${local.account_id}:log-group:*${local.project}*",
-      "arn:aws:logs:${local.region}:${local.account_id}:log-group:*${local.project}*:*"
+      "arn:aws:logs:${var.region}:${var.account_id}:log-group:*${var.project}*",
+      "arn:aws:logs:${var.region}:${var.account_id}:log-group:*${var.project}*:*"
     ]
   }
 
@@ -221,17 +261,17 @@ data "aws_iam_policy_document" "deploy_compute_network" {
 }
 
 resource "aws_iam_policy" "deploy_compute_network" {
-  name        = "${local.project}-github-actions-deploy-compute-network"
+  name        = "${var.project}-github-actions-deploy-compute-network"
   description = "Run and expose the app"
   policy      = data.aws_iam_policy_document.deploy_compute_network.json
 
   tags = {
-    Name = "${local.project}-github-actions-deploy-compute-network"
+    Name = "${var.project}-github-actions-deploy-compute-network"
   }
 }
 
 # ------------------------------------------------------------
-# Database/Secrets (2/4): 
+# Database/Secrets (2/4):
 # RDS, Secrets Manager, KMS (read-only)
 # ------------------------------------------------------------
 data "aws_iam_policy_document" "deploy_data" {
@@ -241,9 +281,9 @@ data "aws_iam_policy_document" "deploy_data" {
     effect  = "Allow"
     actions = ["rds:*"]
     resources = [
-      "arn:aws:rds:${local.region}:${local.account_id}:db:${local.project}-*",
-      "arn:aws:rds:${local.region}:${local.account_id}:subgrp:${local.project}-*",
-      "arn:aws:rds:${local.region}:${local.account_id}:pg:${local.project}-*"
+      "arn:aws:rds:${var.region}:${var.account_id}:db:${var.project}-*",
+      "arn:aws:rds:${var.region}:${var.account_id}:subgrp:${var.project}-*",
+      "arn:aws:rds:${var.region}:${var.account_id}:pg:${var.project}-*"
     ]
   }
 
@@ -254,21 +294,32 @@ data "aws_iam_policy_document" "deploy_data" {
     resources = ["*"]
   }
 
-  # Secrets Manager
+  # Secrets Manager: project-owned secrets (app DB credentials)
+  # GetSecretValue is needed because Terraform reads secret_version on refresh
   statement {
-    sid    = "SecretsManager"
+    sid    = "SecretsManagerProject"
     effect = "Allow"
     actions = [
       "secretsmanager:CreateSecret", "secretsmanager:DeleteSecret",
       "secretsmanager:Describe*", "secretsmanager:GetSecretValue",
       "secretsmanager:PutSecretValue", "secretsmanager:TagResource",
-      "secretsmanager:GetResourcePolicy", "secretsmanager:PutResourcePolicy"
+      "secretsmanager:GetResourcePolicy"
     ]
     resources = [
-      "arn:aws:secretsmanager:${local.region}:${local.account_id}:secret:${local.project}-*",
-      "arn:aws:secretsmanager:${local.region}:${local.account_id}:secret:${local.project}/*",
-      "arn:aws:secretsmanager:${local.region}:${local.account_id}:secret:rds!*"
+      "arn:aws:secretsmanager:${var.region}:${var.account_id}:secret:${var.project}-*",
+      "arn:aws:secretsmanager:${var.region}:${var.account_id}:secret:${var.project}/*"
     ]
+  }
+
+  # RDS-managed master password: the deploy role only lets RDS create it. (db-init ECS task does)
+  statement {
+    sid    = "SecretsManagerRDSManaged"
+    effect = "Allow"
+    actions = [
+      "secretsmanager:CreateSecret", "secretsmanager:TagResource",
+      "secretsmanager:DescribeSecret"
+    ]
+    resources = ["arn:aws:secretsmanager:${var.region}:${var.account_id}:secret:rds!*"]
   }
 
   # KMS
@@ -281,118 +332,150 @@ data "aws_iam_policy_document" "deploy_data" {
 }
 
 resource "aws_iam_policy" "deploy_data" {
-  name        = "${local.project}-github-actions-deploy-data"
+  name        = "${var.project}-github-actions-deploy-data"
   description = "Database and secrets"
   policy      = data.aws_iam_policy_document.deploy_data.json
 
   tags = {
-    Name = "${local.project}-github-actions-deploy-data"
+    Name = "${var.project}-github-actions-deploy-data"
   }
 }
 
 # ------------------------------------------------------------
-# Identity (3/4): 
+# Identity (3/4):
 # IAM for project roles/policies (ECS task + Lambda roles). 
 # ------------------------------------------------------------
 data "aws_iam_policy_document" "deploy_iam" {
-  # IAM: create roles and policies for ECS tasks, Lambda
+  # Manage project roles and policies (ECS task, Lambda, CloudTrail, flow log roles)
   statement {
-    sid    = "IAMRoles"
+    sid    = "IAMManageProjectRoles"
     effect = "Allow"
     actions = [
       "iam:CreateRole", "iam:DeleteRole", "iam:UpdateRole",
       "iam:GetRole", "iam:ListRolePolicies", "iam:ListAttachedRolePolicies",
-      "iam:AttachRolePolicy", "iam:DetachRolePolicy",
+      "iam:DetachRolePolicy",
       "iam:PutRolePolicy", "iam:DeleteRolePolicy", "iam:GetRolePolicy",
       "iam:TagRole", "iam:UntagRole",
-      "iam:PassRole",
       "iam:CreatePolicy", "iam:DeletePolicy", "iam:GetPolicy",
       "iam:GetPolicyVersion", "iam:ListPolicyVersions", "iam:CreatePolicyVersion",
       "iam:DeletePolicyVersion", "iam:TagPolicy",
       "iam:ListInstanceProfilesForRole"
     ]
     resources = [
-      "arn:aws:iam::${local.account_id}:role/${local.project}-*",
-      "arn:aws:iam::${local.account_id}:policy/${local.project}-*"
+      "arn:aws:iam::${var.account_id}:role/${var.project}-*",
+      "arn:aws:iam::${var.account_id}:policy/${var.project}-*"
     ]
+  }
+
+  # Attach only project policies + the one AWS managed policy the stack uses
+  statement {
+    sid       = "IAMAttachApprovedPolicies"
+    effect    = "Allow"
+    actions   = ["iam:AttachRolePolicy"]
+    resources = ["arn:aws:iam::${var.account_id}:role/${var.project}-*"]
+    condition {
+      test     = "ArnLike"
+      variable = "iam:PolicyARN"
+      values = [
+        "arn:aws:iam::${var.account_id}:policy/${var.project}-*",
+        "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
+      ]
+    }
+  }
+
+  # Pass project roles only to the services that use them
+  statement {
+    sid       = "IAMPassRoleToServices"
+    effect    = "Allow"
+    actions   = ["iam:PassRole"]
+    resources = ["arn:aws:iam::${var.account_id}:role/${var.project}-*"]
+    condition {
+      test     = "StringEquals"
+      variable = "iam:PassedToService"
+      values = [
+        "ecs-tasks.amazonaws.com",
+        "lambda.amazonaws.com",
+        "cloudtrail.amazonaws.com",
+        "vpc-flow-logs.amazonaws.com"
+      ]
+    }
   }
 }
 
 resource "aws_iam_policy" "deploy_iam" {
-  name        = "${local.project}-github-actions-deploy-iam"
+  name        = "${var.project}-github-actions-deploy-iam"
   description = "IAM for project roles/policies (ECS task + Lambda roles). Most sensitive; isolated for review"
   policy      = data.aws_iam_policy_document.deploy_iam.json
 
   tags = {
-    Name = "${local.project}-github-actions-deploy-iam"
+    Name = "${var.project}-github-actions-deploy-iam"
   }
 }
 
 # ------------------------------------------------------------
-# Detection/Remediation (4/4): 
+# Detection/Remediation (4/4):
 # CloudTrail (+ log bucket), GuardDuty, Security Hub, Lambda, EventBridge, SNS
 # ------------------------------------------------------------
 data "aws_iam_policy_document" "deploy_security_ops" {
-  # CloudTrail
+  # CloudTrail: manage/read only the project trail
   statement {
-    sid    = "CloudTrail"
-    effect = "Allow"
-    actions = [
-      "cloudtrail:*"
-    ]
+    sid       = "CloudTrailRead"
+    effect    = "Allow"
+    actions   = ["cloudtrail:Describe*", "cloudtrail:Get*", "cloudtrail:List*"]
     resources = ["*"]
   }
 
-  # S3 for CloudTrail logs bucket
   statement {
-    sid     = "S3CloudTrail"
-    effect  = "Allow"
-    actions = ["s3:*"]
-    resources = [
-      "arn:aws:s3:::${local.project}-*",
-      "arn:aws:s3:::${local.project}-*/*"
-    ]
+    sid       = "CloudTrailProjectTrail"
+    effect    = "Allow"
+    actions   = ["cloudtrail:*"]
+    resources = ["arn:aws:cloudtrail:${var.region}:${var.account_id}:trail/${var.project}-*"]
   }
 
-  # GuardDuty
+  # S3: manage project bucket settings only
+  statement {
+    sid    = "S3ProjectBucketConfig"
+    effect = "Allow"
+    actions = [
+      "s3:CreateBucket", "s3:DeleteBucket",
+      "s3:Get*", "s3:List*",
+      "s3:PutBucket*", "s3:DeleteBucketPolicy"
+    ]
+    resources = ["arn:aws:s3:::${var.project}-*"]
+  }
+
+  # GuardDuty / Security Hub: enable and configure, but no disable actions
   statement {
     sid    = "GuardDuty"
     effect = "Allow"
     actions = [
-      "guardduty:CreateDetector", "guardduty:DeleteDetector",
-      "guardduty:UpdateDetector", "guardduty:Get*",
-      "guardduty:List*", "guardduty:UpdateDetectorFeatures",
-      "guardduty:TagResource"
+      "guardduty:CreateDetector", "guardduty:UpdateDetector",
+      "guardduty:UpdateDetectorFeatures", "guardduty:TagResource",
+      "guardduty:Get*", "guardduty:List*"
     ]
     resources = ["*"]
   }
 
-  # Security Hub
   statement {
     sid    = "SecurityHub"
     effect = "Allow"
     actions = [
-      "securityhub:EnableSecurityHub", "securityhub:DisableSecurityHub",
-      "securityhub:Describe*", "securityhub:Get*",
-      "securityhub:UpdateSecurityHubConfiguration",
-      "securityhub:BatchEnableStandards", "securityhub:BatchDisableStandards"
+      "securityhub:EnableSecurityHub", "securityhub:UpdateSecurityHubConfiguration",
+      "securityhub:BatchEnableStandards",
+      "securityhub:Describe*", "securityhub:Get*"
     ]
     resources = ["*"]
   }
 
-  # Lambda
+  # Lambda (remediation functions)
   statement {
-    sid    = "Lambda"
-    effect = "Allow"
-    actions = [
-      "lambda:*"
-    ]
-    resources = [
-      "arn:aws:lambda:${local.region}:${local.account_id}:function:${local.project}-*"
-    ]
+    sid       = "Lambda"
+    effect    = "Allow"
+    actions   = ["lambda:*"]
+    resources = ["arn:aws:lambda:${var.region}:${var.account_id}:function:${var.project}-*"]
   }
 
-  # EventBridge
+  # EventBridge (rules that trigger remediation)
   statement {
     sid    = "EventBridge"
     effect = "Allow"
@@ -402,12 +485,10 @@ data "aws_iam_policy_document" "deploy_security_ops" {
       "events:Describe*", "events:List*",
       "events:TagResource"
     ]
-    resources = [
-      "arn:aws:events:${local.region}:${local.account_id}:rule/${local.project}-*"
-    ]
+    resources = ["arn:aws:events:${var.region}:${var.account_id}:rule/${var.project}-*"]
   }
 
-  # SNS
+  # SNS (alerts)
   statement {
     sid    = "SNS"
     effect = "Allow"
@@ -417,18 +498,35 @@ data "aws_iam_policy_document" "deploy_security_ops" {
       "sns:Get*", "sns:List*", "sns:SetTopicAttributes",
       "sns:TagResource"
     ]
-    resources = [
-      "arn:aws:sns:${local.region}:${local.account_id}:${local.project}-*"
+    resources = ["arn:aws:sns:${var.region}:${var.account_id}:${var.project}-*"]
+  }
+
+  # Prevent removing detection or touching audit logs
+  statement {
+    sid    = "DenyDisablingDetection"
+    effect = "Deny"
+    actions = [
+      "cloudtrail:StopLogging", "cloudtrail:DeleteTrail",
+      "guardduty:DeleteDetector",
+      "securityhub:DisableSecurityHub", "securityhub:BatchDisableStandards"
     ]
+    resources = ["*"]
+  }
+
+  statement {
+    sid       = "DenyLogObjectAccess"
+    effect    = "Deny"
+    actions   = ["s3:GetObject*", "s3:DeleteObject*", "s3:PutObject*"]
+    resources = ["arn:aws:s3:::${var.project}-*/*"]
   }
 }
 
 resource "aws_iam_policy" "deploy_security_ops" {
-  name        = "${local.project}-github-actions-deploy-security-ops"
+  name        = "${var.project}-github-actions-deploy-security-ops"
   description = "Detection + remediation tooling"
   policy      = data.aws_iam_policy_document.deploy_security_ops.json
 
   tags = {
-    Name = "${local.project}-github-actions-deploy-security-ops"
+    Name = "${var.project}-github-actions-deploy-security-ops"
   }
 }

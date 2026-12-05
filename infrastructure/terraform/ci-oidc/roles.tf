@@ -3,7 +3,7 @@
 # =============================================================================
 
 resource "aws_iam_role" "github_actions_plan" {
-  name = "${local.project}-github-actions-plan"
+  name = "${var.project}-github-actions-plan"
 
   # Trust policy: only pull_request runs from this exact repo (immutable owner/repo IDs)
   assume_role_policy = jsonencode({
@@ -18,7 +18,7 @@ resource "aws_iam_role" "github_actions_plan" {
         Condition = {
           StringEquals = {
             "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-            "token.actions.githubusercontent.com:sub" = "${local.github_sub}:pull_request"
+            "token.actions.githubusercontent.com:sub" = "${var.github_sub}:pull_request"
           }
         }
       }
@@ -26,7 +26,7 @@ resource "aws_iam_role" "github_actions_plan" {
   })
 
   tags = {
-    Name = "${local.project}-github-actions-plan"
+    Name = "${var.project}-github-actions-plan"
   }
 }
 
@@ -45,7 +45,7 @@ resource "aws_iam_role_policy_attachment" "plan_permissions" {
 # =============================================================================
 
 resource "aws_iam_role" "github_actions_deploy" {
-  name = "${local.project}-github-actions-deploy"
+  name = "${var.project}-github-actions-deploy"
 
   # Trust policy: only runs on the main branch of this exact repo (immutable owner/repo IDs)
   assume_role_policy = jsonencode({
@@ -60,7 +60,7 @@ resource "aws_iam_role" "github_actions_deploy" {
         Condition = {
           StringEquals = {
             "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-            "token.actions.githubusercontent.com:sub" = "${local.github_sub}:ref:refs/heads/main"
+            "token.actions.githubusercontent.com:sub" = "${var.github_sub}:ref:refs/heads/main"
           }
         }
       }
@@ -70,13 +70,18 @@ resource "aws_iam_role" "github_actions_deploy" {
   permissions_boundary = local.permissions_boundary_arn
 
   tags = {
-    Name = "${local.project}-github-actions-deploy"
+    Name = "${var.project}-github-actions-deploy"
   }
 }
 
 resource "aws_iam_role_policy_attachment" "deploy_state" {
   role       = aws_iam_role.github_actions_deploy.name
   policy_arn = aws_iam_policy.terraform_state.arn
+}
+
+resource "aws_iam_role_policy_attachment" "deploy_state_write" {
+  role       = aws_iam_role.github_actions_deploy.name
+  policy_arn = aws_iam_policy.terraform_state_write.arn
 }
 
 resource "aws_iam_role_policy_attachment" "deploy_compute_network" {
