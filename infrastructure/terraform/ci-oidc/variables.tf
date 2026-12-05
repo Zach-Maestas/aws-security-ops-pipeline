@@ -37,3 +37,8 @@ variable "state_key" {
   description = "State object key for the main stack that CI plans and applies"
   type        = string
 }
+
+variable "route53_zone_id" {
+  description = "Hosted zone the deploy role may manage records in"
+  type        = string
+}
