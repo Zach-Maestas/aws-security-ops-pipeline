@@ -72,11 +72,11 @@ data "aws_iam_policy_document" "deploy_permissions_boundary" {
 }
 
 resource "aws_iam_policy" "deploy_permissions_boundary" {
-  name        = "${local.project}-deploy-permissions-boundary"
+  name        = "${var.project}-deploy-permissions-boundary"
   description = "Permissions boundary preventing privilege escalation from deploy role"
   policy      = data.aws_iam_policy_document.deploy_permissions_boundary.json
 
   tags = {
-    Name = "${local.project}-deploy-permissions-boundary"
+    Name = "${var.project}-deploy-permissions-boundary"
   }
 }

@@ -1,5 +1,7 @@
 # =============================================================================
-# Shared Policy: Terraform State Access (both roles need this)
+# Terraform State Access
+# Shared (plan + deploy): read state, manage the lock file
+# Deploy only: write state
 # =============================================================================
 
 data "aws_iam_policy_document" "terraform_state" {
@@ -7,28 +9,55 @@ data "aws_iam_policy_document" "terraform_state" {
     sid       = "S3BucketList"
     effect    = "Allow"
     actions   = ["s3:ListBucket"]
-    resources = ["arn:aws:s3:::${local.state_bucket}"]
+    resources = ["arn:aws:s3:::${var.state_bucket}"]
   }
 
-  # Main stack state + S3 native lock file only (not the bootstrap or ci-oidc state)
   statement {
-    sid     = "S3StateObjects"
+    sid     = "ReadState"
     effect  = "Allow"
-    actions = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+    actions = ["s3:GetObject"]
     resources = [
-      "arn:aws:s3:::${local.state_bucket}/${local.state_key}",
-      "arn:aws:s3:::${local.state_bucket}/${local.state_key}.tflock",
+      "arn:aws:s3:::${var.state_bucket}/${var.state_key}",
+      "arn:aws:s3:::${var.state_bucket}/${var.state_key}.tflock",
     ]
+  }
+
+  statement {
+    sid       = "ManageLockFile"
+    effect    = "Allow"
+    actions   = ["s3:PutObject", "s3:DeleteObject"]
+    resources = ["arn:aws:s3:::${var.state_bucket}/${var.state_key}.tflock"]
   }
 }
 
+
 resource "aws_iam_policy" "terraform_state" {
-  name        = "${local.project}-terraform-state-access"
+  name        = "${var.project}-terraform-state-access"
   description = "S3 access for Terraform remote state and lock file"
   policy      = data.aws_iam_policy_document.terraform_state.json
 
   tags = {
-    Name = "${local.project}-terraform-state-access"
+    Name = "${var.project}-terraform-state-access"
+  }
+}
+
+# Deploy role only: write state (apply)
+data "aws_iam_policy_document" "terraform_state_write" {
+  statement {
+    sid       = "WriteState"
+    effect    = "Allow"
+    actions   = ["s3:PutObject"]
+    resources = ["arn:aws:s3:::${var.state_bucket}/${var.state_key}"]
+  }
+}
+
+resource "aws_iam_policy" "terraform_state_write" {
+  name        = "${var.project}-github-actions-deploy-state-write"
+  description = "S3 access for writing to Terraform state"
+  policy      = data.aws_iam_policy_document.terraform_state_write.json
+
+  tags = {
+    Name = "${var.project}-github-actions-deploy-state-write"
   }
 }
 
@@ -88,12 +117,12 @@ data "aws_iam_policy_document" "plan_permissions" {
 }
 
 resource "aws_iam_policy" "plan_permissions" {
-  name        = "${local.project}-github-actions-plan-permissions"
+  name        = "${var.project}-github-actions-plan-permissions"
   description = "Read-only permissions for terraform plan in PR workflows"
   policy      = data.aws_iam_policy_document.plan_permissions.json
 
   tags = {
-    Name = "${local.project}-github-actions-plan-permissions"
+    Name = "${var.project}-github-actions-plan-permissions"
   }
 }
 
@@ -133,7 +162,7 @@ data "aws_iam_policy_document" "deploy_compute_network" {
       "ecr:TagResource", "ecr:PutLifecyclePolicy", "ecr:PutImageTagMutability"
     ]
     resources = [
-      "arn:aws:ecr:${local.region}:${local.account_id}:repository/${local.project}-*"
+      "arn:aws:ecr:${var.region}:${var.account_id}:repository/${var.project}-*"
     ]
   }
 
@@ -143,10 +172,10 @@ data "aws_iam_policy_document" "deploy_compute_network" {
     effect  = "Allow"
     actions = ["ecs:*"]
     resources = [
-      "arn:aws:ecs:${local.region}:${local.account_id}:cluster/${local.project}-*",
-      "arn:aws:ecs:${local.region}:${local.account_id}:service/${local.project}-*/*",
-      "arn:aws:ecs:${local.region}:${local.account_id}:task-definition/${local.project}-*:*",
-      "arn:aws:ecs:${local.region}:${local.account_id}:task/${local.project}-*/*"
+      "arn:aws:ecs:${var.region}:${var.account_id}:cluster/${var.project}-*",
+      "arn:aws:ecs:${var.region}:${var.account_id}:service/${var.project}-*/*",
+      "arn:aws:ecs:${var.region}:${var.account_id}:task-definition/${var.project}-*:*",
+      "arn:aws:ecs:${var.region}:${var.account_id}:task/${var.project}-*/*"
     ]
   }
 
@@ -207,8 +236,8 @@ data "aws_iam_policy_document" "deploy_compute_network" {
       "logs:ListTagsLogGroup", "logs:ListTagsForResource"
     ]
     resources = [
-      "arn:aws:logs:${local.region}:${local.account_id}:log-group:*${local.project}*",
-      "arn:aws:logs:${local.region}:${local.account_id}:log-group:*${local.project}*:*"
+      "arn:aws:logs:${var.region}:${var.account_id}:log-group:*${var.project}*",
+      "arn:aws:logs:${var.region}:${var.account_id}:log-group:*${var.project}*:*"
     ]
   }
 
@@ -221,12 +250,12 @@ data "aws_iam_policy_document" "deploy_compute_network" {
 }
 
 resource "aws_iam_policy" "deploy_compute_network" {
-  name        = "${local.project}-github-actions-deploy-compute-network"
+  name        = "${var.project}-github-actions-deploy-compute-network"
   description = "Run and expose the app"
   policy      = data.aws_iam_policy_document.deploy_compute_network.json
 
   tags = {
-    Name = "${local.project}-github-actions-deploy-compute-network"
+    Name = "${var.project}-github-actions-deploy-compute-network"
   }
 }
 
@@ -241,9 +270,9 @@ data "aws_iam_policy_document" "deploy_data" {
     effect  = "Allow"
     actions = ["rds:*"]
     resources = [
-      "arn:aws:rds:${local.region}:${local.account_id}:db:${local.project}-*",
-      "arn:aws:rds:${local.region}:${local.account_id}:subgrp:${local.project}-*",
-      "arn:aws:rds:${local.region}:${local.account_id}:pg:${local.project}-*"
+      "arn:aws:rds:${var.region}:${var.account_id}:db:${var.project}-*",
+      "arn:aws:rds:${var.region}:${var.account_id}:subgrp:${var.project}-*",
+      "arn:aws:rds:${var.region}:${var.account_id}:pg:${var.project}-*"
     ]
   }
 
@@ -265,9 +294,9 @@ data "aws_iam_policy_document" "deploy_data" {
       "secretsmanager:GetResourcePolicy", "secretsmanager:PutResourcePolicy"
     ]
     resources = [
-      "arn:aws:secretsmanager:${local.region}:${local.account_id}:secret:${local.project}-*",
-      "arn:aws:secretsmanager:${local.region}:${local.account_id}:secret:${local.project}/*",
-      "arn:aws:secretsmanager:${local.region}:${local.account_id}:secret:rds!*"
+      "arn:aws:secretsmanager:${var.region}:${var.account_id}:secret:${var.project}-*",
+      "arn:aws:secretsmanager:${var.region}:${var.account_id}:secret:${var.project}/*",
+      "arn:aws:secretsmanager:${var.region}:${var.account_id}:secret:rds!*"
     ]
   }
 
@@ -281,12 +310,12 @@ data "aws_iam_policy_document" "deploy_data" {
 }
 
 resource "aws_iam_policy" "deploy_data" {
-  name        = "${local.project}-github-actions-deploy-data"
+  name        = "${var.project}-github-actions-deploy-data"
   description = "Database and secrets"
   policy      = data.aws_iam_policy_document.deploy_data.json
 
   tags = {
-    Name = "${local.project}-github-actions-deploy-data"
+    Name = "${var.project}-github-actions-deploy-data"
   }
 }
 
@@ -312,19 +341,19 @@ data "aws_iam_policy_document" "deploy_iam" {
       "iam:ListInstanceProfilesForRole"
     ]
     resources = [
-      "arn:aws:iam::${local.account_id}:role/${local.project}-*",
-      "arn:aws:iam::${local.account_id}:policy/${local.project}-*"
+      "arn:aws:iam::${var.account_id}:role/${var.project}-*",
+      "arn:aws:iam::${var.account_id}:policy/${var.project}-*"
     ]
   }
 }
 
 resource "aws_iam_policy" "deploy_iam" {
-  name        = "${local.project}-github-actions-deploy-iam"
+  name        = "${var.project}-github-actions-deploy-iam"
   description = "IAM for project roles/policies (ECS task + Lambda roles). Most sensitive; isolated for review"
   policy      = data.aws_iam_policy_document.deploy_iam.json
 
   tags = {
-    Name = "${local.project}-github-actions-deploy-iam"
+    Name = "${var.project}-github-actions-deploy-iam"
   }
 }
 
@@ -349,8 +378,8 @@ data "aws_iam_policy_document" "deploy_security_ops" {
     effect  = "Allow"
     actions = ["s3:*"]
     resources = [
-      "arn:aws:s3:::${local.project}-*",
-      "arn:aws:s3:::${local.project}-*/*"
+      "arn:aws:s3:::${var.project}-*",
+      "arn:aws:s3:::${var.project}-*/*"
     ]
   }
 
@@ -388,7 +417,7 @@ data "aws_iam_policy_document" "deploy_security_ops" {
       "lambda:*"
     ]
     resources = [
-      "arn:aws:lambda:${local.region}:${local.account_id}:function:${local.project}-*"
+      "arn:aws:lambda:${var.region}:${var.account_id}:function:${var.project}-*"
     ]
   }
 
@@ -403,7 +432,7 @@ data "aws_iam_policy_document" "deploy_security_ops" {
       "events:TagResource"
     ]
     resources = [
-      "arn:aws:events:${local.region}:${local.account_id}:rule/${local.project}-*"
+      "arn:aws:events:${var.region}:${var.account_id}:rule/${var.project}-*"
     ]
   }
 
@@ -418,17 +447,17 @@ data "aws_iam_policy_document" "deploy_security_ops" {
       "sns:TagResource"
     ]
     resources = [
-      "arn:aws:sns:${local.region}:${local.account_id}:${local.project}-*"
+      "arn:aws:sns:${var.region}:${var.account_id}:${var.project}-*"
     ]
   }
 }
 
 resource "aws_iam_policy" "deploy_security_ops" {
-  name        = "${local.project}-github-actions-deploy-security-ops"
+  name        = "${var.project}-github-actions-deploy-security-ops"
   description = "Detection + remediation tooling"
   policy      = data.aws_iam_policy_document.deploy_security_ops.json
 
   tags = {
-    Name = "${local.project}-github-actions-deploy-security-ops"
+    Name = "${var.project}-github-actions-deploy-security-ops"
   }
 }

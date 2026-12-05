@@ -8,34 +8,30 @@ Provisions OIDC federation for GitHub Actions CI/CD:
 - Deploy role: provisioning access with permissions boundary, used on merge to main
 
 Files:
-- main.tf      provider, locals, OIDC identity provider
-- roles.tf     plan + deploy roles (trust policies) and policy attachments
-- policies.tf  permission policies, grouped by function
-- boundary.tf  permissions boundary (ceiling for the deploy role and every role it creates)
+- main.tf       provider, derived locals, OIDC identity provider
+- variables.tf  inputs (values in terraform.tfvars)
+- roles.tf      plan + deploy roles (trust policies) and policy attachments
+- policies.tf   permission policies, grouped by function
+- boundary.tf   permissions boundary (ceiling for the deploy role and every role it creates)
+- outputs.tf    ARNs used by the GitHub Actions workflows
 
-Note: State lives in S3 under its own key (ci-oidc/), separate from the main stack.
+Note: State is stored in the bucket created by bootstrap/, under its own key
+(ci-oidc/terraform.tfstate), separate from the bootstrap and main stack state.
 This stack is applied by an admin, never by CI, so the pipeline can't modify the
-identity it runs as. OIDC least privilege demonstrates production practices:
-no root access for GitHub Actions, no privilege escalation, no stored AWS credentials.
+identity it runs as.
 ==============================================================================
 */
 
 provider "aws" {
-  region = "us-east-1"
+  region = var.region
+
+  # Refuse to run against any other account
+  allowed_account_ids = [var.account_id]
 }
 
 locals {
-  region     = "us-east-1"
-  account_id = "124355647999"
-  project    = "secops-pipeline"
-  github_sub = "repo:Zach-Maestas@135179050/aws-security-ops-pipeline@1149350582"
-
-  # State bucket is named after the repo; resources use the project prefix above
-  state_bucket = "aws-security-ops-pipeline-tfstate"
-  state_key    = "dev/terraform.tfstate"
-
   # Constructed ARN to break circular dependency (boundary references itself)
-  permissions_boundary_arn = "arn:aws:iam::${local.account_id}:policy/${local.project}-deploy-permissions-boundary"
+  permissions_boundary_arn = "arn:aws:iam::${var.account_id}:policy/${var.project}-deploy-permissions-boundary"
 }
 
 # =============================================================================
@@ -50,6 +46,6 @@ resource "aws_iam_openid_connect_provider" "github_actions" {
   ]
 
   tags = {
-    Name = "${local.project}-oidc-provider"
+    Name = "${var.project}-oidc-provider"
   }
 }

@@ -39,6 +39,7 @@ Thumbs.db
 *.tfstate
 *.tfstate.*
 tfplan
+plan.txt
 
 # Claude
 CLAUDE.md
