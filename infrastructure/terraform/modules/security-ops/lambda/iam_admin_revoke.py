@@ -41,17 +41,17 @@ def handler(event, context):
         role_name = event["detail"]["requestParameters"]["roleName"]
         policy_arn = event["detail"]["requestParameters"]["policyArn"]
 
-        warning_msg = f"⚠️ AdministratorAccess attachment by [{principal_arn}] detected on role [{role_name}]. Policy has been automatically revoked."
+        warning_msg = f"AdministratorAccess attachment by [{principal_arn}] detected on role [{role_name}]. Policy has been automatically revoked."
 
         revoke_policy(role_name, policy_arn)
         send_sns_alert(warning_msg)
         logger.warning(warning_msg)
     except KeyError:
-        logger.exception("❌ Event parsing failed:\n\n%s", event)
+        logger.exception("Event parsing failed:\n\n%s", event)
     except ClientError as e:
         error_code = e.response['Error']['Code']
         error_msg = e.response['Error']['Message']
 
-        logger.error("❌ Failed: %s - %s", error_code, error_msg)
+        logger.error("Failed: %s - %s", error_code, error_msg)
     except Exception:
-        logger.exception("❌ An unexpected error occurred.")
+        logger.exception("An unexpected error occurred.")

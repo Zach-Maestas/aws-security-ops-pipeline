@@ -32,7 +32,7 @@ Detailed steps for deploying, verifying, and tearing down the infrastructure. Fo
 
 3. **Route 53 hosted zone** — a hosted zone must exist for your domain. The ACM module uses DNS validation against it.
 
-4. **Terraform state backend** — remote state is stored in S3 with DynamoDB locking. The backend is bootstrapped via `infrastructure/terraform/backend-state-init/`.
+4. **Terraform state backend** — remote state is stored in S3 with native S3 locking (`use_lockfile`). The backend is bootstrapped via `infrastructure/terraform/bootstrap/`.
 
 ---
 
